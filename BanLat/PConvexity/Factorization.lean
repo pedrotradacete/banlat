@@ -155,3 +155,36 @@ theorem IsPConvexOp.exists_factorization {T : E →L[ℝ] X} (hT : IsPConvexOp p
       IsPConvexWith p 1 W ∧ ∃ (R : E →L[ℝ] W) (S : W →L[ℝ] X),
         IsVecLatHom S ∧ ‖R‖ ≤ 1 ∧ ‖S‖ ≤ convexityConstant p T ∧ S.comp R = T :=
   hT.convexityConstant_spec.exists_factorization
+
+/-- If `X` satisfies the p-convexity estimate with constant one and `B` is a lattice
+homomorphism, then `B ∘ A` is p-convex with constant `‖B‖ * ‖A‖`. -/
+theorem convexWith_comp_of_isVecLatHom (hX : IsPConvexWith p 1 X)
+    (A : E →L[ℝ] X) (B : X →L[ℝ] Z) (hB : IsVecLatHom B) :
+    ConvexWith p (‖B‖ * ‖A‖) (B.comp A) := by
+  refine ⟨by positivity, fun n x ↦ ?_⟩
+  have ha : ‖WithLp.toLp p (fun i ↦ ‖A (x i)‖)‖ ≤
+      ‖‖A‖ • WithLp.toLp p (fun i ↦ ‖x i‖)‖ := by
+    refine norm_le_norm_of_abs_le_abs ?_
+    change ∀ i, |‖A (x i)‖| ≤ |‖A‖ * ‖x i‖|
+    exact fun i ↦ (abs_norm _).trans_le ((A.le_opNorm _).trans (le_abs_self _))
+  rw [norm_smul_of_nonneg (norm_nonneg _)] at ha
+  have hx : ‖latticePSum p (fun i ↦ A (x i))‖ ≤ ‖A‖ * ‖WithLp.toLp p (fun i ↦ ‖x i‖)‖ :=
+    (hX.2 n (fun i ↦ A (x i))).trans ((one_mul _).trans_le ha)
+  rw [mul_assoc]
+  exact (congrArg norm (latticePSum_map p (VecLatHom.ofIsVecLatHom B hB)
+    (fun i ↦ A (x i))).symm).trans_le
+    ((B.le_opNorm _).trans (mul_le_mul_of_nonneg_left hx (norm_nonneg _)))
+
+/-- An operator is p-convex with constant `C` iff it factors through a lattice of
+p-convexity constant at most one by a contraction followed by a lattice homomorphism
+of norm at most `C`. -/
+theorem convexWith_iff_exists_factorization {T : E →L[ℝ] X} {C : ℝ} :
+    ConvexWith p C T ↔
+      ∃ (W : Type u) (_ : NormedAddCommGroup W) (_ : Lattice W)
+        (_ : IsOrderedAddMonoid W) (_ : BanachLattice W),
+        IsPConvexWith p 1 W ∧ ∃ (R : E →L[ℝ] W) (S : W →L[ℝ] X),
+          IsVecLatHom S ∧ ‖R‖ ≤ 1 ∧ ‖S‖ ≤ C ∧ S.comp R = T := by
+  refine ⟨ConvexWith.exists_factorization, ?_⟩
+  rintro ⟨W, _, _, _, _, hW, R, S, hS, hR₁, hSC, rfl⟩
+  exact (convexWith_comp_of_isVecLatHom hW R S hS).mono
+    ((mul_le_of_le_one_right (norm_nonneg _) hR₁).trans hSC)

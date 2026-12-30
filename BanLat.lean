@@ -77,6 +77,7 @@ import BanLat.Examples.Lp.ChangeDensity
 import BanLat.Examples.Lp.Classification.Atomic
 import BanLat.Examples.Lp.Classification.Homogeneous
 import BanLat.Examples.Lp.Convergence
+import BanLat.Examples.Lp.Convexity
 import BanLat.Examples.Lp.CountableChainCondition
 import BanLat.Examples.Lp.Counting
 import BanLat.Examples.Lp.DensityCharacter
@@ -84,6 +85,7 @@ import BanLat.Examples.Lp.DunfordPettis
 import BanLat.Examples.Lp.MeasureAlgebra.Indicators
 import BanLat.Examples.Lp.MeasureAlgebra.MeasureAlgebra
 import BanLat.Examples.Lp.MeasureAlgebra.MeasureAlgebraMap
+import BanLat.Examples.Lp.Multiplier
 import BanLat.Examples.Lp.OrderContinuous
 import BanLat.Examples.Lp.Sublattice
 import BanLat.Examples.Lp.Subspaces.Gaussian
@@ -101,12 +103,16 @@ import BanLat.Fatou.Basic
 import BanLat.Fatou.Levi
 import BanLat.Fatou.Nakano
 import BanLat.Free.Comparison
+import BanLat.Free.Convexity
+import BanLat.Free.Extrapolation
 import BanLat.Free.FBL
 import BanLat.Free.FBLp
 import BanLat.Free.FVL
 import BanLat.Free.FVLv
 import BanLat.Free.Infinity
+import BanLat.Free.Lp
 import BanLat.Free.Norm
+import BanLat.Free.Summing
 import BanLat.FunctionalCalculus
 import BanLat.Functionals.Positive.Separation
 import BanLat.Functionals.StrictlyPositive.QuasiInteriorPoint
@@ -147,6 +153,7 @@ import BanLat.Operators.Regular
 import BanLat.Operators.RieszKantorovich
 import BanLat.Operators.SigmaOrderContinuous
 import BanLat.Operators.StrictlyPositive
+import BanLat.Operators.Summing
 import BanLat.OrderComplete
 import BanLat.OrderContinuous.Ando
 import BanLat.OrderContinuous.Basic

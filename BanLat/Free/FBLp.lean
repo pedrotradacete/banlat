@@ -750,6 +750,16 @@ theorem norm_eval_le {n : ℕ} (f : FBLp p E)
         (fun i ↦ functionSpace_unit_eval_le ∞ f.1 (φ i) (hnorm i))
   · exact functionSpace_admissible_eval_le p hp f.1 φ hφ
 
+/-- For finite `p`, a common bound on the ℓᵖ norms of all admissible evaluations of `f`
+bounds its free p-norm. -/
+theorem norm_le_of_admissible {p : ℝ≥0∞} [Fact (1 ≤ p)] {C : ℝ}
+    (hp : p ≠ ∞) (f : FBLp p E) (hC : 0 ≤ C)
+    (h : ∀ (m : ℕ) (φ : Fin m → StrongDual ℝ E), NormAdmissible p φ →
+      ‖WithLp.toLp p (fun k ↦ f (φ k))‖ ≤ C) : ‖f‖ ≤ C := by
+  apply (ENNReal.ofReal_le_ofReal_iff hC).mp
+  rw [← freeNormExt_eq_norm, freeNormExt, ite_eq_right hp]
+  exact iSup_le fun m ↦ iSup_le fun φ ↦ iSup_le fun hφ ↦ ENNReal.ofReal_le_ofReal (h m φ hφ)
+
 variable {X : Type w} [NormedAddCommGroup X] [Lattice X]
   [IsOrderedAddMonoid X] [BanachLattice X]
 
@@ -812,15 +822,18 @@ private lemma mem_convexHull_exists_fin {d : ℕ} {s : Set (Fin d → ℝ)}
   · simpa only [Function.comp_apply] using
       (e.symm.sum_comp (fun j ↦ c j • z j)).trans ha
 
-private lemma positive_dual_convexHull_pSum_le (hp : (p < ∞)) {C : ℝ}
-    (hC : IsPConvexWith p C X) {m : ℕ} (ψ : Fin m → StrongDual ℝ X)
-    (hψ : ∀ i, 0 ≤ ψ i) {a : Fin m → ℝ}
-    (ha : a ∈ convexHull ℝ ((fun x : X ↦ fun i ↦ |ψ i x| ^ p.toReal) ''
+/-- For any convex combination of the vectors `(|ψ i x| ^ p)ᵢ` with `‖x‖ ≤ 1`,
+the sum of the coordinatewise p-th roots is at most the generator bound `B₀`. -/
+private lemma dual_convexHull_pSum_le (hp : p < ∞) {B₀ : ℝ}
+    {m : ℕ} (ψ : Fin m → StrongDual ℝ E)
+    (hB : ∀ (n : ℕ) (x : Fin n → E), ‖WithLp.toLp p (fun j ↦ ‖x j‖)‖ ≤ 1 →
+      ∑ i, ‖WithLp.toLp p (fun j ↦ ψ i (x j))‖ ≤ B₀) {a : Fin m → ℝ}
+    (ha : a ∈ convexHull ℝ ((fun x : E ↦ fun i ↦ |ψ i x| ^ p.toReal) ''
       Metric.closedBall 0 1)) :
-    ∑ i, (a i) ^ (1 / p.toReal) ≤ ‖∑ i, ψ i‖ * C := by
+    ∑ i, (a i) ^ (1 / p.toReal) ≤ B₀ := by
   obtain ⟨n, c, z, hc, hsum, hz, rfl⟩ := mem_convexHull_exists_fin ha
   choose x hx hz using hz
-  let y : Fin n → X := fun j ↦ c j ^ (1 / p.toReal) • x j
+  let y : Fin n → E := fun j ↦ c j ^ (1 / p.toReal) • x j
   have hp0 : 0 < p.toReal := ENNReal.toReal_pos_iff.mpr
     ⟨lt_of_lt_of_le zero_lt_one (Fact.out : 1 ≤ p), hp⟩
   have hpow (j : Fin n) : (c j ^ (1 / p.toReal)) ^ p.toReal = c j := by
@@ -847,9 +860,7 @@ private lemma positive_dual_convexHull_pSum_le (hp : (p < ∞)) {C : ℝ}
     convert hle using 1
     simp only [PiLp.norm_eq_sum hp0, Real.norm_eq_abs,
       abs_of_nonneg (Real.rpow_nonneg (hc _) _), hpow, hsum, Real.one_rpow]
-  have h := positive_dual_family_pSum_le p hC ψ hψ y
-  have hb := h.trans (mul_le_of_le_one_right
-    (mul_nonneg (norm_nonneg _) hC.1) hynorm)
+  have hb := hB n y hynorm
   simpa only [hcoord, PiLp.norm_eq_sum hp0, Real.norm_eq_abs] using hb
 
 private lemma exists_positive_diagonal_weights {n : ℕ} {r δ : ℝ}
@@ -881,16 +892,18 @@ private lemma exists_positive_diagonal_weights {n : ℕ} {r δ : ℝ}
   rw [Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.mul_sum] at hdir
   nlinarith
 
-private lemma positive_dual_diagonal_bound (hp : (p < ∞)) {C δ : ℝ}
-    (hC : IsPConvexWith p C X) (hδ : 0 < δ)
-    {m : ℕ} (ψ : Fin m → StrongDual ℝ X)
-    (hψ : ∀ i, 0 ≤ ψ i) :
+/-- The generator estimate gives nonnegative weights whose p-th roots sum to at most
+`B₀`. Adding `δ` to the weights gives a uniform weighted p-estimate on the unit ball. -/
+private lemma dual_diagonal_bound (hp : p < ∞) {B₀ δ : ℝ} (hδ : 0 < δ)
+    {m : ℕ} (ψ : Fin m → StrongDual ℝ E)
+    (hB : ∀ (n : ℕ) (x : Fin n → E), ‖WithLp.toLp p (fun j ↦ ‖x j‖)‖ ≤ 1 →
+      ∑ i, ‖WithLp.toLp p (fun j ↦ ψ i (x j))‖ ≤ B₀) :
     ∃ a : Fin m → ℝ, (∀ i, 0 ≤ a i) ∧
-      (∑ i, (a i) ^ (1 / p.toReal) ≤ ‖∑ i, ψ i‖ * C) ∧
-      ∀ x : X, ‖x‖ ≤ 1 →
+      (∑ i, (a i) ^ (1 / p.toReal) ≤ B₀) ∧
+      ∀ x : E, ‖x‖ ≤ 1 →
         ∑ i, (a i + δ) ^ (1 / p.toReal - 1) * |ψ i x| ^ p.toReal ≤
           ∑ i, (a i + δ) ^ (1 / p.toReal) := by
-  let A : Set (Fin m → ℝ) := (fun x : X ↦ fun i ↦ |ψ i x| ^ p.toReal) ''
+  let A : Set (Fin m → ℝ) := (fun x : E ↦ fun i ↦ |ψ i x| ^ p.toReal) ''
     Metric.closedBall 0 1
   let K := closure (convexHull ℝ A)
   let b : Fin m → ℝ := fun i ↦ ‖ψ i‖ ^ p.toReal
@@ -907,7 +920,7 @@ private lemma positive_dual_diagonal_bound (hp : (p < ∞)) {C δ : ℝ}
     isClosed_Icc
   have hK : IsCompact K := isCompact_Icc.of_isClosed_subset isClosed_closure hKsub
   have hne : K.Nonempty := by
-    have hmem : (fun i ↦ |ψ i (0 : X)| ^ p.toReal) ∈ A :=
+    have hmem : (fun i ↦ |ψ i (0 : E)| ^ p.toReal) ∈ A :=
       ⟨0, mem_closedBall_zero_iff.mpr (by simp), rfl⟩
     exact ⟨_, subset_closure (subset_convexHull ℝ A hmem)⟩
   have hp0 : 0 < p.toReal := ENNReal.toReal_pos_iff.mpr
@@ -915,9 +928,9 @@ private lemma positive_dual_diagonal_bound (hp : (p < ∞)) {C δ : ℝ}
   have hg : Continuous (fun a : Fin m → ℝ ↦ ∑ i, (a i) ^ (1 / p.toReal)) :=
     continuous_finsetSum _ (fun i _ ↦ (continuous_apply i).rpow_const
       (fun _ ↦ Or.inr (by positivity)))
-  have hbound : ∀ a ∈ K, ∑ i, (a i) ^ (1 / p.toReal) ≤ ‖∑ i, ψ i‖ * C := by
+  have hbound : ∀ a ∈ K, ∑ i, (a i) ^ (1 / p.toReal) ≤ B₀ := by
     apply closure_minimal
-    · exact fun a ha ↦ positive_dual_convexHull_pSum_le p hp hC ψ hψ ha
+    · exact fun a ha ↦ dual_convexHull_pSum_le p hp ψ hB ha
     · exact isClosed_le hg continuous_const
   obtain ⟨a, ha, hw⟩ := exists_positive_diagonal_weights (one_div_pos.mpr hp0) hδ
     K hK hne (convex_convexHull ℝ A).closure (fun a ha i ↦ (hKsub ha).1 i)
@@ -986,16 +999,21 @@ private lemma scalarPSum_weighted_holder (hp : (p < ∞)) {n : ℕ}
   apply (Finset.sum_le_sum (fun i _ ↦ le_abs_self (u i))).trans
   simpa only [PiLp.norm_eq_sum hp0, Real.norm_eq_abs, one_div] using h
 
-private lemma free_positive_dual_sum_le_add (hp : (p < ∞)) {C δ : ℝ}
-    (hC : IsPConvexWith p C X) (hδ : 0 < δ)
-    {m : ℕ} (ψ : Fin m → StrongDual ℝ X)
-    (hψ : ∀ i, 0 ≤ ψ i) (f : FBLp p X) :
-    ∑ i, f (ψ i) ≤ (‖∑ i, ψ i‖ * C + m * δ ^ (1 / p.toReal)) * ‖f‖ := by
+/-- Using weights shifted by `δ` extends the generator bound to all free lattice elements
+with an extra term `m * δ ^ (1 / p.toReal)` in the constant. -/
+private lemma free_dual_sum_le_add (hp : p < ∞) {B₀ δ : ℝ} (hδ : 0 < δ)
+    {m : ℕ} (ψ : Fin m → StrongDual ℝ E)
+    (hB : ∀ (n : ℕ) (x : Fin n → E), ‖WithLp.toLp p (fun j ↦ ‖x j‖)‖ ≤ 1 →
+      ∑ i, ‖WithLp.toLp p (fun j ↦ ψ i (x j))‖ ≤ B₀) (f : FBLp p E) :
+    ∑ i, f (ψ i) ≤ (B₀ + m * δ ^ (1 / p.toReal)) * ‖f‖ := by
   by_cases hm : m = 0
   · subst m
-    simp
+    simpa using mul_le_mul_of_nonneg_right (hB 0 0 (by
+      simp only [Pi.zero_apply, norm_zero]
+      change ‖(0 : PiLp p (fun _ : Fin 0 ↦ ℝ))‖ ≤ 1
+      simp)) (norm_nonneg f)
   have : Nonempty (Fin m) := ⟨⟨0, Nat.pos_of_ne_zero hm⟩⟩
-  obtain ⟨a, ha, hsum, hdiag⟩ := positive_dual_diagonal_bound p hp hC hδ ψ hψ
+  obtain ⟨a, ha, hsum, hdiag⟩ := dual_diagonal_bound p hp hδ ψ hB
   let r := 1 / p.toReal
   let d : Fin m → ℝ := fun i ↦ (a i + δ) ^ r
   let B := ∑ i, d i
@@ -1005,8 +1023,8 @@ private lemma free_positive_dual_sum_le_add (hp : (p < ∞)) {C δ : ℝ}
   have hd (i : Fin m) : 0 < d i :=
     Real.rpow_pos_of_pos (add_pos_of_nonneg_of_pos (ha i) hδ) _
   have hB : 0 < B := Finset.sum_pos (fun i _ ↦ hd i) Finset.univ_nonempty
-  let φ : Fin m → StrongDual ℝ X := fun i ↦ d i ^ (r - 1) • ψ i
-  have hφpow (i : Fin m) (x : X) :
+  let φ : Fin m → StrongDual ℝ E := fun i ↦ d i ^ (r - 1) • ψ i
+  have hφpow (i : Fin m) (x : E) :
       |φ i x| ^ p.toReal = (a i + δ) ^ (r - 1) * |ψ i x| ^ p.toReal := by
     simp only [φ, smul_apply, smul_eq_mul, abs_mul,
       abs_of_pos (Real.rpow_pos_of_pos (hd i) _)]
@@ -1017,7 +1035,7 @@ private lemma free_positive_dual_sum_le_add (hp : (p < ∞)) {C δ : ℝ}
     congr 2
     dsimp [r]
     field_simp
-  have hφ : ∀ x : X, ‖x‖ ≤ 1 → ‖WithLp.toLp p (fun i ↦ φ i x)‖ ≤ B ^ r := by
+  have hφ : ∀ x : E, ‖x‖ ≤ 1 → ‖WithLp.toLp p (fun i ↦ φ i x)‖ ≤ B ^ r := by
     intro x hx
     simp only [PiLp.norm_eq_sum hp0, Real.norm_eq_abs]
     simp_rw [hφpow]
@@ -1039,34 +1057,47 @@ private lemma free_positive_dual_sum_le_add (hp : (p < ∞)) {C δ : ℝ}
       _ ≤ B ^ (1 - r) * (B ^ r * ‖f‖) :=
         mul_le_mul_of_nonneg_left hfree (Real.rpow_nonneg hB.le _)
       _ = B * ‖f‖ := by rw [← mul_assoc, ← Real.rpow_add hB, sub_add_cancel, Real.rpow_one]
-  have hBbound : B ≤ ‖∑ i, ψ i‖ * C + m * δ ^ r := by
+  have hBbound : B ≤ B₀ + m * δ ^ r := by
     calc
       B ≤ ∑ i, ((a i) ^ r + δ ^ r) :=
         Finset.sum_le_sum (fun i _ ↦ Real.rpow_add_le_add_rpow (ha i) hδ.le
           (one_div_nonneg.mpr hp0.le) ((div_le_one hp0).mpr hp1))
       _ = (∑ i, (a i) ^ r) + m * δ ^ r := by simp [Finset.sum_add_distrib]
-      _ ≤ ‖∑ i, ψ i‖ * C + m * δ ^ r := add_le_add hsum le_rfl
+      _ ≤ B₀ + m * δ ^ r := add_le_add hsum le_rfl
   exact hmain.trans (mul_le_mul_of_nonneg_right hBbound (norm_nonneg _))
 
-private lemma free_positive_dual_sum_le_finite (hp : (p < ∞)) {C : ℝ}
-    (hC : IsPConvexWith p C X) {m : ℕ} (ψ : Fin m → StrongDual ℝ X)
-    (hψ : ∀ i, 0 ≤ ψ i) (f : FBLp p X) :
-    ∑ i, f (ψ i) ≤ ‖∑ i, ψ i‖ * C * ‖f‖ := by
+/-- If the sum of evaluations is bounded by `B₀` on lattice p-sums of generators
+with input ℓᵖ norm at most one, then it is bounded by `B₀ * ‖f‖` on every `f`. -/
+theorem sum_eval_le_of_generator_bound (hp : p < ∞) {B₀ : ℝ}
+    {m : ℕ} (ψ : Fin m → StrongDual ℝ E)
+    (hB : ∀ (n : ℕ) (x : Fin n → E), ‖WithLp.toLp p (fun j ↦ ‖x j‖)‖ ≤ 1 →
+      ∑ i, ‖WithLp.toLp p (fun j ↦ ψ i (x j))‖ ≤ B₀) (f : FBLp p E) :
+    ∑ i, f (ψ i) ≤ B₀ * ‖f‖ := by
   have hp0 : 0 < p.toReal := ENNReal.toReal_pos_iff.mpr
     ⟨lt_of_lt_of_le zero_lt_one (Fact.out : 1 ≤ p), hp⟩
   have hlim : Tendsto (fun δ : ℝ ↦
-      (‖∑ i, ψ i‖ * C + m * δ ^ (1 / p.toReal)) * ‖f‖)
-      (𝓝[>] 0) (𝓝 (‖∑ i, ψ i‖ * C * ‖f‖)) := by
+      (B₀ + m * δ ^ (1 / p.toReal)) * ‖f‖)
+      (𝓝[>] 0) (𝓝 (B₀ * ‖f‖)) := by
     have hr : 0 ≤ 1 / p.toReal := one_div_nonneg.mpr hp0.le
     have hcont : Continuous (fun δ : ℝ ↦
-        (‖∑ i, ψ i‖ * C + m * δ ^ (1 / p.toReal)) * ‖f‖) := by
+        (B₀ + m * δ ^ (1 / p.toReal)) * ‖f‖) := by
       fun_prop
     simpa only [Real.zero_rpow (ne_of_gt (one_div_pos.mpr hp0)), mul_zero, add_zero] using
       (hcont.continuousAt (x := 0)).tendsto.mono_left
         (nhdsWithin_le_nhds (s := Ioi (0 : ℝ)))
   apply ge_of_tendsto hlim
   filter_upwards [self_mem_nhdsWithin] with δ hδ
-  exact free_positive_dual_sum_le_add p hp hC hδ ψ hψ f
+  exact free_dual_sum_le_add p hp hδ ψ hB f
+
+/-- For finite `p`, the p-convexity bound of `X` times the norm of the sum of the
+positive functionals bounds the norm of their summed evaluations on `FBLp p X`. -/
+private lemma free_positive_dual_sum_le_finite (hp : p < ∞) {C : ℝ}
+    (hC : IsPConvexWith p C X) {m : ℕ} (ψ : Fin m → StrongDual ℝ X)
+    (hψ : ∀ i, 0 ≤ ψ i) (f : FBLp p X) :
+    ∑ i, f (ψ i) ≤ ‖∑ i, ψ i‖ * C * ‖f‖ :=
+  sum_eval_le_of_generator_bound p hp ψ (fun _ x hx ↦
+    (positive_dual_family_pSum_le p hC ψ hψ x).trans
+      (mul_le_of_le_one_right (mul_nonneg (norm_nonneg _) hC.1) hx)) f
 
 private lemma positive_dual_norm_sum_le_add {C : ℝ}
     (hC : IsPConvexWith ∞ C X)
